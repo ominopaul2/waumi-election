@@ -1,24 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WAUMI Youths Election Portal</title>
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body>
-    <div id="root"></div>
-    
-    <script type="text/babel">
-        import React, { useState, useEffect } from 'react';
-import { Users, Lock, CheckCircle, AlertCircle, BarChart3, UserPlus, LogOut } from 'lucide-react';
-
-        const { useState, useEffect } = React;
-        
-        import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Users, Lock, CheckCircle, AlertCircle, BarChart3, UserPlus, LogOut } from 'lucide-react';
 
 const WaumiElectionPortal = () => {
@@ -228,18 +208,26 @@ const WaumiElectionPortal = () => {
   const handleSubmitVote = async () => {
     setError('');
     
-    // Check if all positions have been voted for
-    const allPositionsVoted = positions.every(pos => selectedCandidates[pos.id]);
+    // Check if at least one position has been voted for
+    const hasAnyVote = Object.keys(selectedCandidates).length > 0;
     
-    if (!allPositionsVoted) {
-      setError('Please select a candidate for all positions before submitting');
+    if (!hasAnyVote) {
+      setError('Please select at least one candidate before submitting');
+      return;
+    }
+
+    // Confirm submission
+    const confirmMessage = `You have selected candidates for ${Object.keys(selectedCandidates).length} out of ${positions.length} positions. Do you want to submit your vote?`;
+    if (!window.confirm(confirmMessage)) {
       return;
     }
 
     // Record votes
     const newVotes = { ...votes };
     Object.keys(selectedCandidates).forEach(position => {
-      newVotes[position][selectedCandidates[position]]++;
+      if (selectedCandidates[position]) {
+        newVotes[position][selectedCandidates[position]]++;
+      }
     });
 
     // Update voted users
@@ -677,11 +665,23 @@ const WaumiElectionPortal = () => {
             </div>
           )}
 
+          <div className="bg-blue-50 border border-blue-400 text-blue-800 px-4 py-3 rounded-lg mb-6">
+            <p className="text-sm font-semibold">
+              You have selected {Object.keys(selectedCandidates).length} out of {positions.length} positions.
+              {Object.keys(selectedCandidates).length === 0 && " Please select at least one candidate to submit."}
+            </p>
+          </div>
+
           <button
             onClick={handleSubmitVote}
-            className="w-full bg-green-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-green-700 transition shadow-lg"
+            disabled={Object.keys(selectedCandidates).length === 0}
+            className={`w-full py-4 rounded-lg font-bold text-lg transition shadow-lg ${
+              Object.keys(selectedCandidates).length === 0
+                ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                : 'bg-green-600 text-white hover:bg-green-700'
+            }`}
           >
-            Submit Vote
+            Submit Vote ({Object.keys(selectedCandidates).length}/{positions.length} positions)
           </button>
         </div>
       </div>
@@ -738,9 +738,3 @@ const WaumiElectionPortal = () => {
 };
 
 export default WaumiElectionPortal;
-        
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<WaumiElectionPortal />);
-    </script>
-</body>
-</html>
