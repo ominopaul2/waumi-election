@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WAUMI Youths Election Portal</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        import React, { useState, useEffect } from 'react';
+import { Users, Lock, CheckCircle, AlertCircle, BarChart3, UserPlus, LogOut } from 'lucide-react';
+
+        const { useState, useEffect } = React;
+        
+        import React, { useState, useEffect } from 'react';
+import { Users, Lock, CheckCircle, AlertCircle, BarChart3, UserPlus, LogOut } from 'lucide-react';
+
+const WaumiElectionPortal = () => {
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [hasVoted, setHasVoted] = useState(false);
+  const [showRegistration, setShowRegistration] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loginId, setLoginId] = useState('');
+  const [password, setPassword] = useState('');
+  const [selectedCandidates, setSelectedCandidates] = useState({});
+  const [showResults, setShowResults] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  // Registration fields
+  const [regName, setRegName] = useState('');
+  const [regId, setRegId] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+
+  // Load data from storage
+  const loadFromStorage = async (key) => {
+    try {
+      const result = await window.storage.get(key);
+      return result ? JSON.parse(result.value) : null;
+    } catch (error) {
+      return null;
+    }
+  };
+
+  // Save data to storage
+  const saveToStorage = async (key, data) => {
+    try {
+      await window.storage.set(key, JSON.stringify(data));
+      return true;
+    } catch (error) {
+      console.error('Storage error:', error);
+      return false;
+    }
+  };
+
+  // Election positions and candidates
+  const positions = [
+    { id: 'chairperson', name: 'Chairperson' },
+    { id: 'organizing_secretary', name: 'Organizing Secretary' },
+    { id: 'migogo_representative', name: 'Migogo Representative' }
+  ];
+
+  const candidatesData = {
+    chairperson: [
+      { id: 'c1', name: 'Lucas' },
+      { id: 'c2', name: 'Jackson' },
+      { id: 'c3', name: 'Chaplain' }
+    ],
+    organizing_secretary: [
+      { id: 'os1', name: 'Philip Misiara' },
+      { id: 'os2', name: 'Woodrow' },
+      { id: 'os3', name: 'Phlavia Akinyi' },
+      { id: 'os4', name: 'Ruth Adhiambo' }
+    ],
+    migogo_representative: [
+      { id: 'mr1', name: 'Irine Odhiambo' },
+      { id: 'mr2', name: 'Millicent Omino' }
+    ]
+  };
+
+  const [votes, setVotes] = useState({});
+  const [registeredUsers, setRegisteredUsers] = useState({});
+  const [votedUsers, setVotedUsers] = useState(new Set());
+  const [selectedPosition, setSelectedPosition] = useState(null);
+
+  // Initialize and load data
+  useEffect(() => {
+    const initializeData = async () => {
+      // Load votes
+      const storedVotes = await loadFromStorage('waumi_votes');
+      if (storedVotes) {
+        setVotes(storedVotes);
+      } else {
+        // Initialize votes structure
+        const initialVotes = {};
+        Object.keys(candidatesData).forEach(position => {
+          initialVotes[position] = {};
+          candidatesData[position].forEach(candidate => {
+            initialVotes[position][candidate.id] = 0;
+          });
+        });
+        setVotes(initialVotes);
+        await saveToStorage('waumi_votes', initialVotes);
+      }
+
+      // Load registered users
+      const storedUsers = await loadFromStorage('waumi_users');
+      if (storedUsers) {
+        setRegisteredUsers(storedUsers);
+      }
+
+      // Load voted users
+      const storedVotedUsers = await loadFromStorage('waumi_voted_users');
+      if (storedVotedUsers) {
+        setVotedUsers(new Set(storedVotedUsers));
+      }
+    };
+
+    initializeData();
+  }, []);
+
+  const handleRegistration = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    // Validation
+    if (!regName || !regId || !regPassword || !regConfirmPassword) {
+      setError('All fields are required');
+      return;
+    }
+
+    if (regPassword !== regConfirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    if (regPassword.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    if (registeredUsers[regId]) {
+      setError('This ID is already registered');
+      return;
+    }
+
+    // Register user
+    const newUsers = {
+      ...registeredUsers,
+      [regId]: {
+        name: regName,
+        password: regPassword,
+        registeredAt: new Date().toISOString()
+      }
+    };
+
+    setRegisteredUsers(newUsers);
+    await saveToStorage('waumi_users', newUsers);
+    
+    setSuccess('Registration successful! You can now login.');
+    setRegName('');
+    setRegId('');
+    setRegPassword('');
+    setRegConfirmPassword('');
+    
+    setTimeout(() => {
+      setShowRegistration(false);
+      setSuccess('');
+    }, 2000);
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    // Admin login
+    if (loginId === 'admin' && password === 'waumi2024admin') {
+      setIsAdmin(true);
+      setIsLoggedIn(true);
+      setShowResults(true);
+      return;
+    }
+
+    // Check if user is registered
+    if (!registeredUsers[loginId]) {
+      setError('User ID not found. Please register first.');
+      return;
+    }
+
+    // Check password
+    if (registeredUsers[loginId].password !== password) {
+      setError('Incorrect password');
+      return;
+    }
+
+    // Check if user already voted
+    if (votedUsers.has(loginId)) {
+      setError('ALREADY VOTED: This ID has already cast a vote in this election.');
+      setHasVoted(true);
+      setIsLoggedIn(true);
+      return;
+    }
+
+    // Successful login
+    setIsLoggedIn(true);
+    setCurrentUser({
+      id: loginId,
+      name: registeredUsers[loginId].name
+    });
+  };
+
+  const handleVoteSelection = (positionId, candidateId) => {
+    setSelectedCandidates({
+      ...selectedCandidates,
+      [positionId]: candidateId
+    });
+  };
+
+  const handleSubmitVote = async () => {
+    setError('');
+    
+    // Check if all positions have been voted for
+    const allPositionsVoted = positions.every(pos => selectedCandidates[pos.id]);
+    
+    if (!allPositionsVoted) {
+      setError('Please select a candidate for all positions before submitting');
+      return;
+    }
+
+    // Record votes
+    const newVotes = { ...votes };
+    Object.keys(selectedCandidates).forEach(position => {
+      newVotes[position][selectedCandidates[position]]++;
+    });
+
+    // Update voted users
+    const newVotedUsers = new Set([...votedUsers, currentUser.id]);
+
+    // Save to storage
+    await saveToStorage('waumi_votes', newVotes);
+    await saveToStorage('waumi_voted_users', Array.from(newVotedUsers));
+
+    setVotes(newVotes);
+    setVotedUsers(newVotedUsers);
+    setHasVoted(true);
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setIsAdmin(false);
+    setCurrentUser(null);
+    setLoginId('');
+    setPassword('');
+    setSelectedCandidates({});
+    setSelectedPosition(null);
+    setShowResults(false);
+    setError('');
+    setHasVoted(false);
+  };
+
+  const resetElection = async () => {
+    if (window.confirm('Are you sure you want to reset the entire election? This will delete all votes and keep registered users.')) {
+      // Reset votes
+      const initialVotes = {};
+      Object.keys(candidatesData).forEach(position => {
+        initialVotes[position] = {};
+        candidatesData[position].forEach(candidate => {
+          initialVotes[position][candidate.id] = 0;
+        });
+      });
+      
+      await saveToStorage('waumi_votes', initialVotes);
+      await saveToStorage('waumi_voted_users', []);
+      
+      setVotes(initialVotes);
+      setVotedUsers(new Set());
+      
+      alert('Election has been reset successfully!');
+    }
+  };
+
+  const deleteAllUsers = async () => {
+    if (window.confirm('Are you sure you want to delete ALL registered users? This action cannot be undone!')) {
+      await saveToStorage('waumi_users', {});
+      setRegisteredUsers({});
+      alert('All users have been deleted!');
+    }
+  };
+
+  // Registration Screen
+  if (showRegistration) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="bg-green-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+              <UserPlus className="text-white" size={32} />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-800">WAUMI YOUTHS</h1>
+            <h2 className="text-xl font-semibold text-green-600 mt-2">ELECTION PORTAL</h2>
+            <p className="text-gray-600 mt-2">Create Your Account</p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Full Name
+              </label>
+              <input
+                type="text"
+                value={regName}
+                onChange={(e) => setRegName(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                placeholder="Enter your full name"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Voter ID
+              </label>
+              <input
+                type="text"
+                value={regId}
+                onChange={(e) => setRegId(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                placeholder="Create your voter ID"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Password
+              </label>
+              <input
+                type="password"
+                value={regPassword}
+                onChange={(e) => setRegPassword(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                placeholder="Create a password (min 6 characters)"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Confirm Password
+              </label>
+              <input
+                type="password"
+                value={regConfirmPassword}
+                onChange={(e) => setRegConfirmPassword(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                placeholder="Confirm your password"
+              />
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                <AlertCircle size={20} className="mr-2" />
+                <span className="text-sm">{error}</span>
+              </div>
+            )}
+
+            {success && (
+              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg flex items-center">
+                <CheckCircle size={20} className="mr-2" />
+                <span className="text-sm">{success}</span>
+              </div>
+            )}
+
+            <button
+              onClick={handleRegistration}
+              className="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition duration-200"
+            >
+              Register
+            </button>
+
+            <button
+              onClick={() => setShowRegistration(false)}
+              className="w-full bg-gray-100 text-gray-700 py-3 rounded-lg font-semibold hover:bg-gray-200 transition duration-200"
+            >
+              Back to Login
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Login Screen
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-green-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
+          <div className="text-center mb-8">
+            <div className="bg-blue-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Users className="text-white" size={32} />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-800">WAUMI YOUTHS</h1>
+            <h2 className="text-xl font-semibold text-blue-600 mt-2">ELECTION PORTAL</h2>
+            <p className="text-gray-600 mt-2">Cast Your Vote Securely</p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Voter ID
+              </label>
+              <input
+                type="text"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter your voter ID"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && handleLogin(e)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                placeholder="Enter your password"
+              />
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center">
+                <AlertCircle size={20} className="mr-2" />
+                <span className="text-sm">{error}</span>
+              </div>
+            )}
+
+            <button
+              onClick={handleLogin}
+              className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-200"
+            >
+              Login
+            </button>
+
+            <div className="text-center">
+              <button
+                onClick={() => setShowRegistration(true)}
+                className="text-blue-600 hover:text-blue-800 font-semibold"
+              >
+                Don't have an account? Register here
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <p className="text-xs text-gray-500 text-center">
+              Admin Login: admin / waumi2024admin
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Admin Dashboard
+  if (isAdmin && showResults) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-6xl mx-auto">
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h1 className="text-3xl font-bold text-gray-800">WAUMI YOUTHS ELECTION</h1>
+                <h2 className="text-xl font-semibold text-blue-600">Admin Dashboard</h2>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition flex items-center"
+              >
+                <LogOut size={20} className="mr-2" />
+                Logout
+              </button>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6 mb-6">
+            <div className="bg-white rounded-lg shadow-lg p-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">Total Registered Users</h3>
+              <p className="text-4xl font-bold text-blue-600">{Object.keys(registeredUsers).length}</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-lg p-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">Total Votes Cast</h3>
+              <p className="text-4xl font-bold text-green-600">{votedUsers.size}</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-lg p-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">Pending Voters</h3>
+              <p className="text-4xl font-bold text-orange-600">
+                {Object.keys(registeredUsers).length - votedUsers.size}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h3 className="text-xl font-bold text-gray-800 mb-4">Admin Controls</h3>
+            <div className="flex gap-4">
+              <button
+                onClick={resetElection}
+                className="bg-orange-600 text-white px-6 py-2 rounded-lg hover:bg-orange-700 transition"
+              >
+                Reset Election (Keep Users)
+              </button>
+              <button
+                onClick={deleteAllUsers}
+                className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 transition"
+              >
+                Delete All Users
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h3 className="text-xl font-bold text-gray-800 mb-4">Registered Users List</h3>
+            <div className="max-h-60 overflow-y-auto">
+              <table className="w-full">
+                <thead className="bg-gray-100 sticky top-0">
+                  <tr>
+                    <th className="px-4 py-2 text-left">Voter ID</th>
+                    <th className="px-4 py-2 text-left">Name</th>
+                    <th className="px-4 py-2 text-left">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.keys(registeredUsers).map(userId => (
+                    <tr key={userId} className="border-b border-gray-200">
+                      <td className="px-4 py-2">{userId}</td>
+                      <td className="px-4 py-2">{registeredUsers[userId].name}</td>
+                      <td className="px-4 py-2">
+                        {votedUsers.has(userId) ? (
+                          <span className="text-green-600 font-semibold">✓ Voted</span>
+                        ) : (
+                          <span className="text-orange-600">Pending</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <h2 className="text-2xl font-bold text-gray-800 mb-6">Election Results</h2>
+
+          <div className="grid gap-6">
+            {positions.map(position => (
+              <div key={position.id} className="bg-white rounded-lg shadow-lg p-6">
+                <div className="flex items-center mb-4">
+                  <BarChart3 className="text-blue-600 mr-3" size={24} />
+                  <h2 className="text-2xl font-bold text-gray-800">{position.name}</h2>
+                </div>
+                
+                <div className="space-y-3">
+                  {candidatesData[position.id].map(candidate => {
+                    const voteCount = votes[position.id]?.[candidate.id] || 0;
+                    const totalVotes = Object.values(votes[position.id] || {}).reduce((a, b) => a + b, 0);
+                    const percentage = totalVotes > 0 ? ((voteCount / totalVotes) * 100).toFixed(1) : 0;
+                    
+                    return (
+                      <div key={candidate.id} className="border border-gray-200 rounded-lg p-4">
+                        <div className="flex justify-between items-center mb-2">
+                          <span className="font-semibold text-gray-800">{candidate.name}</span>
+                          <span className="text-blue-600 font-bold">{voteCount} votes ({percentage}%)</span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-3">
+                          <div
+                            className="bg-blue-600 h-3 rounded-full transition-all duration-500"
+                            style={{ width: `${percentage}%` }}
+                          ></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Voter has already voted
+  if (hasVoted) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-green-50 to-blue-100 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md text-center">
+          <div className="bg-green-500 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle className="text-white" size={48} />
+          </div>
+          <h1 className="text-3xl font-bold text-gray-800 mb-4">Thank You!</h1>
+          <p className="text-gray-600 mb-2">Your vote has been successfully recorded.</p>
+          <p className="text-sm text-gray-500 mb-6">WAUMI Youths Election Portal</p>
+          <button
+            onClick={handleLogout}
+            className="bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-blue-700 transition"
+          >
+            Exit
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Voting Interface - Position Selection
+  if (!selectedPosition) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-green-100 p-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div className="flex justify-between items-center">
+              <div>
+                <h1 className="text-3xl font-bold text-gray-800">WAUMI YOUTHS ELECTION</h1>
+                <p className="text-gray-600">Welcome, {currentUser?.name}</p>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="bg-gray-600 text-white px-6 py-2 rounded-lg hover:bg-gray-700 transition flex items-center"
+              >
+                <LogOut size={20} className="mr-2" />
+                Logout
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h2 className="text-xl font-semibold text-gray-800 mb-4">Select Position to Vote</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {positions.map(position => (
+                <button
+                  key={position.id}
+                  onClick={() => setSelectedPosition(position.id)}
+                  className={`p-6 rounded-lg border-2 transition ${
+                    selectedCandidates[position.id]
+                      ? 'border-green-500 bg-green-50'
+                      : 'border-gray-300 hover:border-blue-500 bg-white'
+                  }`}
+                >
+                  <div className="flex flex-col items-center justify-center">
+                    <span className="font-semibold text-gray-800 text-center">{position.name}</span>
+                    {selectedCandidates[position.id] && (
+                      <>
+                        <CheckCircle className="text-green-500 mt-2" size={24} />
+                        <p className="text-sm text-gray-600 mt-2 text-center">
+                          {candidatesData[position.id].find(c => c.id === selectedCandidates[position.id])?.name}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6 flex items-center">
+              <AlertCircle size={20} className="mr-2" />
+              <span className="text-sm">{error}</span>
+            </div>
+          )}
+
+          <button
+            onClick={handleSubmitVote}
+            className="w-full bg-green-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-green-700 transition shadow-lg"
+          >
+            Submit Vote
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Candidate Selection for Position
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-green-100 p-6">
+      <div className="max-w-4xl mx-auto">
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+          <button
+            onClick={() => setSelectedPosition(null)}
+            className="text-blue-600 hover:text-blue-800 font-semibold mb-4"
+          >
+            ← Back to Positions
+          </button>
+          <h1 className="text-3xl font-bold text-gray-800">
+            {positions.find(p => p.id === selectedPosition)?.name}
+          </h1>
+          <p className="text-gray-600">Select your preferred candidate</p>
+        </div>
+
+        <div className="space-y-4">
+          {candidatesData[selectedPosition].map(candidate => (
+            <button
+              key={candidate.id}
+              onClick={() => {
+                handleVoteSelection(selectedPosition, candidate.id);
+                setSelectedPosition(null);
+              }}
+              className={`w-full p-6 rounded-lg border-2 transition text-left ${
+                selectedCandidates[selectedPosition] === candidate.id
+                  ? 'border-blue-600 bg-blue-50'
+                  : 'border-gray-300 hover:border-blue-400 bg-white'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xl font-semibold text-gray-800">{candidate.name}</span>
+                {selectedCandidates[selectedPosition] === candidate.id ? (
+                  <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center">
+                    <CheckCircle className="text-white" size={20} />
+                  </div>
+                ) : (
+                  <div className="w-6 h-6 rounded-full border-2 border-gray-400"></div>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default WaumiElectionPortal;
+        
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<WaumiElectionPortal />);
+    </script>
+</body>
+</html>
